@@ -227,6 +227,7 @@ impl Pipeline {
             if area <= 0.0 {
                 continue;
             }
+            let inv_area = 1.0 / area;
 
             let tl0 = is_top_left(v0, v1);
             let tl1 = is_top_left(v1, v2);
@@ -256,7 +257,6 @@ impl Pipeline {
                         && (if tl1 { e1 >= 0.0 } else { e1 > 0.0 })
                         && (if tl2 { e2 >= 0.0 } else { e2 > 0.0 })
                     {
-                        let inv_area = 1.0 / area;
                         let w0 = e1 * inv_area;
                         let w1 = e2 * inv_area;
                         let w2 = e0 * inv_area;
