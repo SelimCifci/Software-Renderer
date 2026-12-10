@@ -1,17 +1,19 @@
 mod camera;
 mod color;
 mod framebuffer;
+mod mesh;
 mod pipeline;
 mod shader;
 mod texture;
 
-use glam::{EulerRot, Mat4, Quat, Vec2, Vec3, camera::lh::proj::opengl};
+use glam::{EulerRot, Mat4, Quat, Vec3, camera::lh::proj::opengl};
 use minifb::{Key, Window, WindowOptions};
 
 use crate::{
     camera::Camera,
     color::Color,
     framebuffer::Framebuffer,
+    mesh::{Mesh, MeshVarying},
     pipeline::Pipeline,
     shader::{ClipVertex, Shader, Vertex},
     texture::Texture,
@@ -26,7 +28,7 @@ struct BasicShader {
     texture: Texture,
 }
 impl Shader for BasicShader {
-    type Varying = Vec2;
+    type Varying = MeshVarying;
 
     fn vertex(&self, vertex: &Vertex<Self::Varying>) -> ClipVertex<Self::Varying> {
         let pos = self.mvp * vertex.pos.extend(1.0);
@@ -36,123 +38,11 @@ impl Shader for BasicShader {
         }
     }
     fn fragment(&self, varying: &Self::Varying) -> Option<Color> {
-        Some(self.texture.at_f32(varying.x, varying.y))
+        Some(self.texture.at_f32(varying.uv.x, varying.uv.y))
     }
 }
 
 fn main() {
-    let vertices = vec![
-        // Front face (z = -0.5)
-        Vertex {
-            pos: Vec3::new(-0.5, 0.5, -0.5),
-            varying: Vec2::new(0.0, 1.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, -0.5, -0.5),
-            varying: Vec2::new(0.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, -0.5, -0.5),
-            varying: Vec2::new(1.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, 0.5, -0.5),
-            varying: Vec2::new(1.0, 1.0),
-        },
-        // Back face (z = 0.5)
-        Vertex {
-            pos: Vec3::new(0.5, 0.5, 0.5),
-            varying: Vec2::new(0.0, 1.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, -0.5, 0.5),
-            varying: Vec2::new(0.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, -0.5, 0.5),
-            varying: Vec2::new(1.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, 0.5, 0.5),
-            varying: Vec2::new(1.0, 1.0),
-        },
-        // Left face (x = -0.5)
-        Vertex {
-            pos: Vec3::new(-0.5, 0.5, 0.5),
-            varying: Vec2::new(0.0, 1.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, -0.5, 0.5),
-            varying: Vec2::new(0.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, -0.5, -0.5),
-            varying: Vec2::new(1.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, 0.5, -0.5),
-            varying: Vec2::new(1.0, 1.0),
-        },
-        // Right face (x = 0.5)
-        Vertex {
-            pos: Vec3::new(0.5, 0.5, -0.5),
-            varying: Vec2::new(0.0, 1.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, -0.5, -0.5),
-            varying: Vec2::new(0.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, -0.5, 0.5),
-            varying: Vec2::new(1.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, 0.5, 0.5),
-            varying: Vec2::new(1.0, 1.0),
-        },
-        // Top face (y = 0.5)
-        Vertex {
-            pos: Vec3::new(-0.5, 0.5, 0.5),
-            varying: Vec2::new(0.0, 1.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, 0.5, -0.5),
-            varying: Vec2::new(0.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, 0.5, -0.5),
-            varying: Vec2::new(1.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, 0.5, 0.5),
-            varying: Vec2::new(1.0, 1.0),
-        },
-        // Bottom face (y = -0.5)
-        Vertex {
-            pos: Vec3::new(-0.5, -0.5, -0.5),
-            varying: Vec2::new(0.0, 1.0),
-        },
-        Vertex {
-            pos: Vec3::new(-0.5, -0.5, 0.5),
-            varying: Vec2::new(0.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, -0.5, 0.5),
-            varying: Vec2::new(1.0, 0.0),
-        },
-        Vertex {
-            pos: Vec3::new(0.5, -0.5, -0.5),
-            varying: Vec2::new(1.0, 1.0),
-        },
-    ];
-    let indices = vec![
-        0, 1, 2, 2, 3, 0, // Front
-        4, 5, 6, 6, 7, 4, // Back
-        8, 9, 10, 10, 11, 8, // Left
-        12, 13, 14, 14, 15, 12, // Right
-        16, 17, 18, 18, 19, 16, // Top
-        20, 21, 22, 22, 23, 20, // Bottom
-    ];
 
     let mut window = Window::new("Software Renderer", WIDTH, HEIGHT, WindowOptions::default())
         .unwrap_or_else(|e| {
@@ -167,6 +57,9 @@ fn main() {
     };
     let pipeline = Pipeline::new();
     let mut camera = Camera::new(0.1, 1.5);
+    
+    let monkey = Mesh::from_obj("assets/monkey.obj");
+
     let mut angle: f32 = 0.0;
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
@@ -192,7 +85,7 @@ fn main() {
 
         let model = Mat4::from_scale_rotation_translation(
             Vec3::new(1.0, 1.0, 1.0),
-            Quat::from_euler(EulerRot::XYZ, angle, angle / 2.0, 0.0),
+            Quat::from_euler(EulerRot::XYZ, 0.0, angle, 0.0),
             Vec3::new(0.0, 0.0, 3.0),
         );
         let view = camera.view_matrix();
@@ -205,7 +98,7 @@ fn main() {
 
         shader.mvp = proj * view * model;
 
-        pipeline.draw(&mut framebuffer, &shader, &vertices, &indices);
+        pipeline.draw(&mut framebuffer, &shader, monkey.vertices(), monkey.indices());
 
         window
             .update_with_buffer(
